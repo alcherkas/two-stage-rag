@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestoreIgnoreFailedSources>true</RestoreIgnoreFailedSources>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TwoStageRag.Shared\TwoStageRag.Shared.csproj" />
+    <ProjectReference Include="..\TwoStageRag.Ingestion\TwoStageRag.Ingestion.csproj" />
+    <ProjectReference Include="..\TwoStageRag.Answering\TwoStageRag.Answering.csproj" />
+    <ProjectReference Include="..\TwoStageRag.VectorStore.Postgres\TwoStageRag.VectorStore.Postgres.csproj" />
+  </ItemGroup>
+
+</Project>
