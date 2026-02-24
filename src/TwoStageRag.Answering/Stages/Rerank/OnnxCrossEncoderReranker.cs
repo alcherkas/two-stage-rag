@@ -163,9 +163,10 @@ public sealed class OnnxCrossEncoderReranker : IReranker, IDisposable
             return 0f;
         }
 
+        // Single-logit cross-encoders (e.g. ms-marco-MiniLM): apply sigmoid
         if (logits.Length == 1)
         {
-            return logits[0];
+            return 1f / (1f + MathF.Exp(-logits[0]));
         }
 
         var index = Math.Clamp(positiveLogitIndex, 0, logits.Length - 1);

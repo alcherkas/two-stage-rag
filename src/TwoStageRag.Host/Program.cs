@@ -11,6 +11,8 @@ using TwoStageRag.Shared;
 using TwoStageRag.Shared.Onnx;
 using TwoStageRag.VectorStore.Postgres;
 
+EnsureOnnxRuntimeNativeAlias();
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<OnnxModelOptions>(builder.Configuration.GetSection("Onnx"));
@@ -41,8 +43,16 @@ else
 
 builder.Services.AddIngestion();
 builder.Services.AddAnswering();
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
 
 var app = builder.Build();
+
+app.UseStaticFiles();
+app.UseAntiforgery();
+
+app.MapRazorComponents<TwoStageRag.Host.Components.App>()
+    .AddInteractiveServerRenderMode();
 
 app.MapGet("/healthz", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow }));
 
@@ -67,5 +77,14 @@ app.MapPost("/rag/answer", async (
 });
 
 app.Run();
+
+static void EnsureOnnxRuntimeNativeAlias()
+{
+    if (!OperatingSystem.IsMacOS()) return;
+    var dir = Path.Combine(AppContext.BaseDirectory, "runtimes", "osx-arm64", "native");
+    var src = Path.Combine(dir, "libonnxruntime.dylib");
+    var dst = Path.Combine(dir, "onnxruntime.dll");
+    if (File.Exists(src) && !File.Exists(dst)) File.Copy(src, dst);
+}
 
 public partial class Program;

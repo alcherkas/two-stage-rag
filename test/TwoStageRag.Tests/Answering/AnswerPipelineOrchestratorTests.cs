@@ -1,11 +1,9 @@
-using Microsoft.Agents.AI;
 using Microsoft.Extensions.Options;
 using TwoStageRag.Answering.Configuration;
 using TwoStageRag.Answering.Contracts;
 using TwoStageRag.Answering.Orchestration;
 using TwoStageRag.Answering.Stages.Context;
 using TwoStageRag.Answering.Stages.Rerank;
-using TwoStageRag.Answering.Threading;
 using TwoStageRag.Shared.Models;
 using TwoStageRag.Tests.Fakes;
 
@@ -32,15 +30,11 @@ public sealed class AnswerPipelineOrchestratorTests
         FakeReranker? reranker = null,
         FakeChatClient? chatClient = null)
     {
-        var client = chatClient ?? new FakeChatClient();
-        var agent = new ChatClientAgent(chatClient: client, name: "test-agent");
-
         return new AnswerPipelineOrchestrator(
             retriever: retriever ?? new FakeRetriever(),
             reranker: reranker ?? new FakeReranker(),
             contextBuilder: new ContextBuilder(),
-            agent: agent,
-            threadRegistry: new InMemoryAgentThreadRegistry(),
+            chatClient: chatClient ?? new FakeChatClient(),
             retrievalOptions: Options.Create(new RetrievalOptions()),
             rerankOptions: Options.Create(new RerankOptions()),
             contextOptions: Options.Create(new ContextOptions()),

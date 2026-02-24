@@ -1,0 +1,56 @@
+@using System.Text.Json
+
+<div class="stage-card @StatusClass">
+    <div class="stage-header" @onclick="Toggle">
+        <span class="stage-icon">@StatusIcon</span>
+        <span class="stage-number">@StageNumber.</span>
+        <span class="stage-name">@Event.StageName</span>
+        @if (Event.Status != StageStatus.Running)
+        {
+            <span class="stage-summary">@Summary</span>
+        }
+        @if (Event.Duration.HasValue)
+        {
+            <span class="stage-timing">@FormatDuration(Event.Duration.Value)</span>
+        }
+        <span class="stage-toggle">@(Expanded ? "▼" : "▶")</span>
+    </div>
+    @if (Expanded && Event.Detail is not null)
+    {
+        <div class="stage-detail">
+            <pre>@FormatDetail(Event.Detail)</pre>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public StageEvent Event { get; set; } = default!;
+    [Parameter] public int StageNumber { get; set; }
+    [Parameter] public string? Summary { get; set; }
+
+    private bool Expanded;
+
+    private void Toggle() => Expanded = !Expanded;
+
+    private string StatusIcon => Event.Status switch
+    {
+        StageStatus.Running => "⏳",
+        StageStatus.Completed => "✅",
+        StageStatus.Failed => "❌",
+        _ => "⬜"
+    };
+
+    private string StatusClass => Event.Status switch
+    {
+        StageStatus.Running => "running",
+        StageStatus.Completed => "completed",
+        StageStatus.Failed => "failed",
+        _ => ""
+    };
+
+    private static string FormatDuration(TimeSpan ts) =>
+        ts.TotalSeconds >= 1 ? $"{ts.TotalSeconds:F1}s" : $"{ts.TotalMilliseconds:F0}ms";
+
+    private static string FormatDetail(object detail) =>
+        JsonSerializer.Serialize(detail, new JsonSerializerOptions { WriteIndented = true });
+}

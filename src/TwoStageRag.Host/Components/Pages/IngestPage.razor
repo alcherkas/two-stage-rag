@@ -1,0 +1,147 @@
+@page "/ingest"
+@using System.Security.Cryptography
+@using TwoStageRag.Ingestion.Orchestration
+@using TwoStageRag.Ingestion.Stages.Extract
+@inject IIngestionPipelineOrchestrator Orchestrator
+@inject IPdfTextExtractor PdfExtractor
+
+<h1>📄 Ingest Pipeline</h1>
+
+<div class="query-form">
+    <div class="form-row">
+        <label>Upload PDFs</label>
+        <InputFile OnChange="OnFilesSelected" multiple accept=".pdf" class="input-full" />
+    </div>
+    @if (SelectedFiles.Count > 0)
+    {
+        <div class="file-list">
+            @foreach (var f in SelectedFiles)
+            {
+                <span class="file-badge">📎 @f.Name (@FormatSize(f.Size))</span>
+            }
+        </div>
+    }
+    <button @onclick="RunAsync" disabled="@(Running || SelectedFiles.Count == 0)" class="btn-primary">
+        @(Running ? "Ingesting…" : $"Ingest {SelectedFiles.Count} PDF(s)")
+    </button>
+</div>
+
+@if (Stages.Count > 0 || Running)
+{
+    <h2>Pipeline Stages</h2>
+    @for (var i = 0; i < Stages.Count; i++)
+    {
+        <StageCard Event="Stages[i]" StageNumber="i + 1" />
+    }
+}
+
+@if (Result is not null)
+{
+    <div class="answer-section">
+        <h2>✅ Ingestion Complete</h2>
+        <p>Documents processed: @Result.DocumentsProcessed</p>
+        <p>Chunks upserted: @Result.ChunksUpserted</p>
+        <p>Total chunks in store: @Result.TotalChunksInStore</p>
+    </div>
+}
+
+@if (ErrorMessage is not null)
+{
+    <div class="error">❌ @ErrorMessage</div>
+}
+
+@code {
+    private const long MaxFileSizeBytes = 25 * 1024 * 1024;
+    private List<IBrowserFile> SelectedFiles = new();
+    private bool Running;
+    private IngestResponse? Result;
+    private string? ErrorMessage;
+    private List<StageEvent> Stages = new();
+
+    private void OnFilesSelected(InputFileChangeEventArgs e)
+    {
+        SelectedFiles = e.GetMultipleFiles(20)
+            .Where(f => f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private async Task RunAsync()
+    {
+        Running = true;
+        Result = null;
+        ErrorMessage = null;
+        Stages.Clear();
+        StateHasChanged();
+
+        var tracer = new PipelineTracer();
+        tracer.OnStageStarted += evt => { Stages.Add(evt); InvokeAsync(StateHasChanged); };
+        tracer.OnStageCompleted += evt =>
+        {
+            var idx = Stages.FindIndex(s => s.StageName == evt.StageName);
+            if (idx >= 0) Stages[idx] = evt;
+            InvokeAsync(StateHasChanged);
+        };
+
+        try
+        {
+            // Stage: Extract — read PDFs and extract text
+            tracer.Start("Extract");
+            var allDocuments = new List<IngestDocument>();
+            var extractSummary = new List<object>();
+
+            foreach (var file in SelectedFiles)
+            {
+                if (file.Size > MaxFileSizeBytes)
+                    throw new InvalidOperationException($"{file.Name} exceeds 25 MB limit.");
+
+                await using var stream = file.OpenReadStream(MaxFileSizeBytes);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                var bytes = ms.ToArray();
+
+                var docId = $"pdf:{Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()}";
+                var source = file.Name;
+
+                ms.Position = 0;
+                var pages = await PdfExtractor.ExtractAsync(ms, CancellationToken.None);
+                var pagesWithText = pages.Where(p => !string.IsNullOrWhiteSpace(p.Text)).ToList();
+
+                if (pagesWithText.Count == 0)
+                    throw new InvalidOperationException($"{file.Name}: no extractable text found.");
+
+                foreach (var page in pagesWithText)
+                {
+                    allDocuments.Add(new IngestDocument(
+                        DocId: docId,
+                        Source: source,
+                        Section: $"Page {page.PageNumber}",
+                        Text: page.Text));
+                }
+
+                extractSummary.Add(new { File = file.Name, Pages = pagesWithText.Count, Chars = pagesWithText.Sum(p => p.CharacterCount) });
+            }
+
+            tracer.Complete("Extract", new { Files = SelectedFiles.Count, TotalPages = allDocuments.Count, Details = extractSummary });
+
+            // Remaining stages (Chunk → Embed → Index) handled by orchestrator
+            var request = new IngestRequest(allDocuments);
+            Result = await Orchestrator.IngestAsync(request, tracer, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            Running = false;
+            StateHasChanged();
+        }
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes / (1024.0 * 1024.0):F1} MB";
+    }
+}

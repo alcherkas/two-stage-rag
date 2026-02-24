@@ -9,7 +9,7 @@ public sealed class RerankOptions
 {
     public int TopN { get; set; } = 8;
 
-    public float MinScoreThreshold { get; set; } = 0.35f;
+    public float MinScoreThreshold { get; set; } = 0.3f;
 }
 
 public sealed class ContextOptions

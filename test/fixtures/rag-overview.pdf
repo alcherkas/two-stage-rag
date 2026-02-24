@@ -1,0 +1,88 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1026 >>
+stream
+BT
+/F1 11 Tf
+1 0 0 1 50 750 Tm
+13.2 TL
+(Retrieval-Augmented Generation \(RAG\) Overview) Tj T*
+() Tj T*
+(Retrieval-Augmented Generation is a technique that enhances large language model responses) Tj T*
+(by grounding them in external knowledge retrieved from a document corpus. The approach) Tj T*
+(combines two key phases: a retrieval phase that finds relevant documents using vector) Tj T*
+(similarity search, and a generation phase that synthesizes an answer using the retrieved) Tj T*
+(context as evidence.) Tj T*
+() Tj T*
+(The two-stage retrieval pipeline first performs approximate nearest neighbor search using) Tj T*
+(dense embeddings \(Stage 1\), then applies a cross-encoder reranker to refine the ranking) Tj T*
+(\(Stage 2\). This two-stage approach significantly improves precision compared to single-) Tj T*
+(stage retrieval alone.) Tj T*
+() Tj T*
+(Key benefits of RAG include: reduced hallucination, up-to-date knowledge without) Tj T*
+(retraining, transparent citations, and domain-specific grounding.) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+6 0 obj
+<< /Length 1239 >>
+stream
+BT
+/F1 11 Tf
+1 0 0 1 50 750 Tm
+13.2 TL
+(RAG Implementation Architecture) Tj T*
+() Tj T*
+(A typical RAG pipeline consists of the following stages:) Tj T*
+() Tj T*
+(1. Document Ingestion: PDF documents are parsed, text is extracted page by page, and) Tj T*
+(   the content is split into overlapping chunks of approximately 200-500 tokens each.) Tj T*
+() Tj T*
+(2. Embedding Generation: Each chunk is encoded into a dense vector representation using) Tj T*
+(   a sentence transformer model such as all-MiniLM-L6-v2 \(384 dimensions\).) Tj T*
+() Tj T*
+(3. Vector Indexing: Chunk embeddings are stored in a vector database \(e.g., PostgreSQL) Tj T*
+(   with pgvector, or an in-memory store for development\).) Tj T*
+() Tj T*
+(4. Query Processing: User queries are embedded with the same model, and the top-K most) Tj T*
+(   similar chunks are retrieved via cosine similarity search.) Tj T*
+() Tj T*
+(5. Reranking: A cross-encoder model \(e.g., ms-marco-MiniLM-L-6-v2\) scores each) Tj T*
+(   query-chunk pair to produce a refined ranking.) Tj T*
+() Tj T*
+(6. Answer Generation: The top reranked chunks are assembled into a context window and) Tj T*
+(   passed to a generative model \(e.g., Phi-3.5-mini\) to produce a grounded answer.) Tj T*
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000001275 00000 n 
+0000001401 00000 n 
+0000002692 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+2818
+%%EOF

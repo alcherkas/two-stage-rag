@@ -1,0 +1,133 @@
+@page "/"
+@using TwoStageRag.Answering.Contracts
+@using TwoStageRag.Answering.Orchestration
+@using TwoStageRag.Shared.Models
+@inject IAnswerPipelineOrchestrator Orchestrator
+
+<h1>🔍 Answer Pipeline</h1>
+
+<div class="query-form">
+    <div class="form-row">
+        <label>Query</label>
+        <input @bind="Query" @bind:event="oninput" placeholder="Ask a question…" class="input-full" />
+    </div>
+    <div class="form-row">
+        <label>Sources</label>
+        <input @bind="Sources" placeholder="comma-separated (optional)" class="input-half" />
+        <label>Tags</label>
+        <input @bind="Tags" placeholder="comma-separated (optional)" class="input-half" />
+    </div>
+    <div class="form-row">
+        <label>Conversation ID</label>
+        <input @bind="ConversationId" placeholder="(optional)" class="input-half" />
+    </div>
+    <button @onclick="RunAsync" disabled="@(Running || string.IsNullOrWhiteSpace(Query))" class="btn-primary">
+        @(Running ? "Running…" : "Ask")
+    </button>
+</div>
+
+@if (Stages.Count > 0 || Running)
+{
+    <h2>Pipeline Stages</h2>
+    @for (var i = 0; i < Stages.Count; i++)
+    {
+        <StageCard Event="Stages[i]" StageNumber="i + 1" Summary="@Summaries.GetValueOrDefault(Stages[i].StageName)" />
+    }
+}
+
+@if (Response is not null)
+{
+    <div class="answer-section">
+        <h2>📝 Answer</h2>
+        @if (Response.InsufficientEvidence)
+        {
+            <div class="warning">⚠️ Insufficient evidence — answer may be speculative.</div>
+        }
+        <div class="answer-text">@Response.Answer</div>
+
+        @if (Response.Citations.Count > 0)
+        {
+            <h3>📎 Citations</h3>
+            <table class="citation-table">
+                <thead><tr><th>Doc</th><th>Source</th><th>Section</th><th>Retrieval</th><th>Rerank</th></tr></thead>
+                <tbody>
+                @foreach (var c in Response.Citations)
+                {
+                    <tr>
+                        <td>@c.DocId</td>
+                        <td>@c.Source</td>
+                        <td>@c.Section</td>
+                        <td>@c.RetrievalScore.ToString("F3")</td>
+                        <td>@c.RerankScore.ToString("F3")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+@if (ErrorMessage is not null)
+{
+    <div class="error">❌ @ErrorMessage</div>
+}
+
+@code {
+    private string Query = "";
+    private string Sources = "";
+    private string Tags = "";
+    private string ConversationId = "";
+    private bool Running;
+    private RagResponse? Response;
+    private string? ErrorMessage;
+    private List<StageEvent> Stages = new();
+    private Dictionary<string, string> Summaries = new();
+
+    private async Task RunAsync()
+    {
+        Running = true;
+        Response = null;
+        ErrorMessage = null;
+        Stages.Clear();
+        Summaries.Clear();
+        StateHasChanged();
+
+        var tracer = new PipelineTracer();
+        tracer.OnStageStarted += evt =>
+        {
+            Stages.Add(evt);
+            InvokeAsync(StateHasChanged);
+        };
+        tracer.OnStageCompleted += evt =>
+        {
+            var idx = Stages.FindIndex(s => s.StageName == evt.StageName);
+            if (idx >= 0) Stages[idx] = evt;
+            InvokeAsync(StateHasChanged);
+        };
+
+        try
+        {
+            var filter = new FilterSpec(
+                ParseCsv(Sources),
+                ParseCsv(Tags));
+            var request = new RagRequest(Query, string.IsNullOrWhiteSpace(ConversationId) ? null : ConversationId, filter);
+            Response = await Orchestrator.AnswerAsync(request, tracer, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            Running = false;
+            StateHasChanged();
+        }
+    }
+
+    private static IReadOnlyList<string>? ParseCsv(string input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return null;
+        var items = input.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return items.Length > 0 ? items : null;
+    }
+}

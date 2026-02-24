@@ -35,7 +35,9 @@ public sealed class OnnxGenAiChatGateway : IChatClient
     public object? GetService(Type serviceType, object? serviceKey = null)
     {
         ArgumentNullException.ThrowIfNull(serviceType);
-        return _inner.Value.GetService(serviceType, serviceKey);
+        if (serviceType == typeof(OnnxGenAiChatGateway)) return this;
+        // Defer model loading — only forward when the inner client is already created
+        return _inner.IsValueCreated ? _inner.Value.GetService(serviceType, serviceKey) : null;
     }
 
     public void Dispose()
@@ -53,10 +55,12 @@ public sealed class OnnxGenAiChatGateway : IChatClient
             throw new InvalidOperationException("Onnx:Generation:ModelPath is required.");
         }
 
-        if (!Directory.Exists(_options.ModelPath))
+        var modelPath = Path.GetFullPath(_options.ModelPath);
+
+        if (!Directory.Exists(modelPath))
         {
             throw new DirectoryNotFoundException(
-                $"ONNX GenAI model directory was not found: {_options.ModelPath}");
+                $"ONNX GenAI model directory was not found: {modelPath}");
         }
 
         var chatClientOptions = new OnnxRuntimeGenAIChatClientOptions
@@ -79,6 +83,6 @@ public sealed class OnnxGenAiChatGateway : IChatClient
                         .Where(text => !string.IsNullOrWhiteSpace(text)));
         }
 
-        return new OnnxRuntimeGenAIChatClient(_options.ModelPath, chatClientOptions);
+        return new OnnxRuntimeGenAIChatClient(modelPath, chatClientOptions);
     }
 }
